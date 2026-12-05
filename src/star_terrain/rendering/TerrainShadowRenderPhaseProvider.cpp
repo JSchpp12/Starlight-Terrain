@@ -16,6 +16,7 @@
 #include <starlight/event/DescriptorPoolReady.hpp>
 #include <starlight/maker/texture/MakeTexture.hpp>
 #include <starlight/wrappers/Allocator.hpp>
+#include <starlight/core/device/managers/GraphicsContainer.hpp>
 
 #include <star_common/EventBus.hpp>
 #include <star_common/FrameTracker.hpp>
