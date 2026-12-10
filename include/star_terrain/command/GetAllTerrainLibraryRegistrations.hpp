@@ -17,6 +17,13 @@ inline constexpr const char *GetTypeName()
 }
 } // namespace get_all_terrain_library_registrations
 
+/// @brief Every terrain library entry plus the root-scan failure, if any.
+struct GetAllTerrainLibraryRegistrationsReply
+{
+    std::vector<TerrainLibraryRegistration> registrations;
+    std::optional<std::string> scanError;
+};
+
 /// @brief Resolve every library entry and return the registrations. Blocks until the library scan and every per-entry
 /// record read are complete.
 struct GetAllTerrainLibraryRegistrations

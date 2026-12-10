@@ -260,12 +260,12 @@ void TerrainFileService::onGetAllTerrainLibraryRegistrations(command::GetAllTerr
     }
     catch (const std::exception &e)
     {
-        cmd.getReply().set(command::GetAllTerrainLibraryRegistrationsReply{.scanError = e.what()});
+        cmd.getReply().set(command::GetAllTerrainLibraryRegistrationsReply{.registrations = {}, .scanError = e.what()});
     }
     catch (...)
     {
         cmd.getReply().set(
-            command::GetAllTerrainLibraryRegistrationsReply{.scanError = "Unknown terrain registrations failure"});
+            command::GetAllTerrainLibraryRegistrationsReply{.registrations = {}, .scanError = "Unknown terrain registrations failure"});
     }
 }
 
