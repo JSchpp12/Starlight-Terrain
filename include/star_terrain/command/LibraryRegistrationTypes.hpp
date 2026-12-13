@@ -19,11 +19,4 @@ struct TerrainLibraryRegistration
     std::string terrainShapeFile;
     std::string error;
 };
-
-/// @brief Every terrain library entry plus the root-scan failure, if any.
-struct GetAllTerrainLibraryRegistrationsReply
-{
-    std::vector<TerrainLibraryRegistration> registrations;
-    std::optional<std::string> scanError;
-};
 } // namespace star::terrain::command
