@@ -8,6 +8,7 @@
 #include <starlight/common/controllers/ManagerController_RenderResource_InstanceModelInfo.hpp>
 #include <starlight/core/Exceptions.hpp>
 #include <starlight/core/device/DeviceContext.hpp>
+#include <starlight/core/device/managers/GraphicsContainer.hpp>
 #include <starlight/core/helper/command_buffer/CommandBufferHelpers.hpp>
 #include <starlight/core/helper/queue/QueueHelpers.hpp>
 #include <starlight/core/renderer/DescriptorRecipe.hpp>
@@ -16,7 +17,6 @@
 #include <starlight/event/DescriptorPoolReady.hpp>
 #include <starlight/maker/texture/MakeTexture.hpp>
 #include <starlight/wrappers/Allocator.hpp>
-#include <starlight/core/device/managers/GraphicsContainer.hpp>
 
 #include <star_common/EventBus.hpp>
 #include <star_common/FrameTracker.hpp>

@@ -5,8 +5,8 @@
 #include "TransferRequest_VertInfo.hpp"
 
 #include <starlight/core/device/DeviceContext.hpp>
-#include <starlight/core/helper/queue/QueueHelpers.hpp>
 #include <starlight/core/device/managers/GraphicsContainer.hpp>
+#include <starlight/core/helper/queue/QueueHelpers.hpp>
 
 #include <cstdint>
 #include <memory>

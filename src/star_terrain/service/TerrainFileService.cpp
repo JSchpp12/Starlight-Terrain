@@ -264,8 +264,8 @@ void TerrainFileService::onGetAllTerrainLibraryRegistrations(command::GetAllTerr
     }
     catch (...)
     {
-        cmd.getReply().set(
-            command::GetAllTerrainLibraryRegistrationsReply{.registrations = {}, .scanError = "Unknown terrain registrations failure"});
+        cmd.getReply().set(command::GetAllTerrainLibraryRegistrationsReply{
+            .registrations = {}, .scanError = "Unknown terrain registrations failure"});
     }
 }
 
