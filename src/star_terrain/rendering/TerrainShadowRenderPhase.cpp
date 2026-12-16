@@ -3,8 +3,8 @@
 #include <starlight/command/command_order/TriggerPass.hpp>
 #include <starlight/core/Exceptions.hpp>
 #include <starlight/core/device/DeviceContext.hpp>
+#include <starlight/core/helper/render_phase/RenderPhaseHelpers.hpp>
 #include <starlight/core/renderer/RenderPhaseHelpers.hpp>
-#include <starlight/core/transfer/RegisterTransferWait.hpp>
 
 #include <cassert>
 #include <vector>
@@ -41,12 +41,8 @@ void TerrainShadowRenderPhase::updateDependentData(star::core::device::DeviceCon
     // it.
     auto priorSync = star::core::renderer::GetNeighborConsumerSyncInfo(context.getCmdBus(), m_commandBuffer);
     auto result = m_frameData->frameUpdate(context, priorSync);
-    for (const auto &w : result.waits)
-    {
-        star::core::transfer::RegisterTransferWait(context, m_commandBuffer, w.transferTargetResource, w.record,
-                                                   w.waitStage);
-        m_renderingContext.addBufferToRenderingContext(context, w.transferTargetResource);
-    }
+    star::core::RegisterPendingTransferWaits(context, m_commandBuffer, result.waits, m_renderingContext,
+                                             "TerrainShadowRenderPhase");
 }
 
 void TerrainShadowRenderPhase::recordCommandBuffer(star::StarCommandBuffer &commandBuffer,
