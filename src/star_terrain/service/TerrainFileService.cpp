@@ -10,7 +10,6 @@
 #include <starlight/job/tasks/IOTask.hpp>
 #include <starlight/service/InitParameters.hpp>
 
-#include <algorithm>
 #include <cassert>
 #include <exception>
 #include <utility>
@@ -24,15 +23,16 @@ static std::uint16_t TerrainLibraryHandleType()
 }
 
 TerrainFileService::TerrainFileService(std::string configuredTerrainDir)
-    : m_configuredTerrainDir(std::move(configuredTerrainDir)), m_onGetAll(*this), m_onGetCart(*this)
+    : m_configuredTerrainDir(std::move(configuredTerrainDir)), m_store(TerrainLibraryHandleType()), m_onGetAll(*this),
+      m_onGetCart(*this)
 {
 }
 
 TerrainFileService::TerrainFileService(TerrainFileService &&other)
     : m_configuredTerrainDir(std::move(other.m_configuredTerrainDir)),
-      m_libraryFuture(std::move(other.m_libraryFuture)), m_registrations(std::move(other.m_registrations)),
-      m_libraries(std::move(other.m_libraries)), m_scanError(std::move(other.m_scanError)),
-      m_libraryBuilt(other.m_libraryBuilt), m_cmd(other.m_cmd), m_onGetAll(*this), m_onGetCart(*this)
+      m_libraryFuture(std::move(other.m_libraryFuture)), m_store(std::move(other.m_store)),
+      m_scanError(std::move(other.m_scanError)), m_libraryBuilt(other.m_libraryBuilt), m_cmd(other.m_cmd),
+      m_onGetAll(*this), m_onGetCart(*this)
 {
     other.m_cmd = nullptr;
 
@@ -53,8 +53,7 @@ TerrainFileService &TerrainFileService::operator=(TerrainFileService &&other)
 
     m_configuredTerrainDir = std::move(other.m_configuredTerrainDir);
     m_libraryFuture = std::move(other.m_libraryFuture);
-    m_registrations = std::move(other.m_registrations);
-    m_libraries = std::move(other.m_libraries);
+    m_store = std::move(other.m_store);
     m_scanError = std::move(other.m_scanError);
     m_libraryBuilt = other.m_libraryBuilt;
     m_cmd = other.m_cmd;
@@ -148,18 +147,15 @@ void TerrainFileService::ensureLibraryBuilt()
         return;
     }
 
-    const auto &entries = scan->value();
-    m_registrations.reserve(entries.size());
-    m_libraries.reserve(entries.size());
-    for (const auto &entry : entries)
-        addEntry(entry.displayName, entry.terrainRootPath);
+    // The scan reader already sorted the entries on the IO worker; handles are their positions in that order.
+    auto entries = std::move(scan->value());
+    m_store.reserve(entries.size());
+    for (auto &entry : entries)
+        addEntry(std::move(entry.displayName), std::move(entry.terrainRootPath));
 }
 
-star::Handle TerrainFileService::addEntry(std::string displayName, std::filesystem::path terrainRootPath)
+void TerrainFileService::addEntry(std::string displayName, std::filesystem::path terrainRootPath)
 {
-    const auto id = static_cast<std::uint32_t>(m_registrations.size());
-    const star::Handle handle{.type = TerrainLibraryHandleType(), .id = id};
-
     TerrainLibraryEntryReader reader;
     auto future = reader.getFuture();
 
@@ -169,57 +165,21 @@ star::Handle TerrainFileService::addEntry(std::string displayName, std::filesyst
     star::command::file_io::ReadFromFile command{std::move(task)};
     m_cmd->submit(command);
 
-    m_registrations.push_back(Registration{
-        .handle = handle, .displayName = std::move(displayName), .terrainRootPath = std::move(terrainRootPath)});
-    m_libraries.emplace(handle, EntryState{std::in_place_type<PendingTerrainLibrary>, std::move(future)});
-    return handle;
+    m_store.add(PendingTerrainLibrary{std::move(displayName), std::move(terrainRootPath), std::move(future)});
 }
 
-TerrainFileService::Registration *TerrainFileService::registrationFor(star::Handle handle)
+std::expected<const TerrainLibrary *, std::string> TerrainFileService::resolveEntry(star::Handle handle)
 {
-    if (handle.type != TerrainLibraryHandleType() || handle.id >= m_registrations.size())
-        return nullptr;
-
-    auto &registration = m_registrations[handle.id];
-    if (!(registration.handle == handle))
-        return nullptr;
-
-    return &registration;
-}
-
-std::expected<TerrainLibrary, std::string> TerrainFileService::resolveEntry(star::Handle handle)
-{
-    auto *registration = registrationFor(handle);
-    if (registration == nullptr)
+    const auto *record = m_store.resolveHandle(handle);
+    if (record == nullptr)
         return std::unexpected(std::string{"Unknown terrain library handle"});
 
-    if (registration->error.has_value())
-        return std::unexpected(*registration->error);
+    if (record->error.has_value())
+        return std::unexpected(*record->error);
+    if (!record->library.has_value())
+        return std::unexpected(std::string{"Terrain library read result is no longer available"});
 
-    const auto it = m_libraries.find(handle);
-    if (it == m_libraries.end())
-        return std::unexpected(std::string{"Unknown terrain library handle"});
-
-    if (auto *library = std::get_if<TerrainLibrary>(&it->second))
-        return *library;
-
-    auto &pending = std::get<PendingTerrainLibrary>(it->second);
-    try
-    {
-        TerrainLibrary library = pending.get();
-        it->second = std::move(library);
-        return std::get<TerrainLibrary>(it->second);
-    }
-    catch (const std::exception &e)
-    {
-        registration->error = e.what();
-        return std::unexpected(*registration->error);
-    }
-    catch (...)
-    {
-        registration->error = "Unknown terrain library read failure";
-        return std::unexpected(*registration->error);
-    }
+    return &*record->library;
 }
 
 void TerrainFileService::onGetAllTerrainLibraryRegistrations(command::GetAllTerrainLibraryRegistrations &cmd)
@@ -230,31 +190,24 @@ void TerrainFileService::onGetAllTerrainLibraryRegistrations(command::GetAllTerr
 
         command::GetAllTerrainLibraryRegistrationsReply reply;
         reply.scanError = m_scanError;
-        reply.registrations.reserve(m_registrations.size());
 
-        for (const auto &registration : m_registrations)
+        reply.registrations.reserve(m_store.size());
+
+        for (std::size_t i = 0; i < m_store.size(); ++i)
         {
-            command::TerrainLibraryRegistration entry{.handle = registration.handle,
-                                                      .displayName = registration.displayName,
-                                                      .terrainRootPath = registration.terrainRootPath};
+            const auto &record = m_store.resolveAt(i);
+            command::TerrainLibraryRegistration entry{
+                .handle = record.handle, .displayName = record.displayName, .terrainRootPath = record.terrainRootPath};
 
-            auto resolved = resolveEntry(registration.handle);
-            if (resolved)
-                entry.terrainShapeFile = resolved->terrainShapeFile;
+            if (record.error.has_value())
+                entry.error = *record.error;
+            else if (record.library.has_value())
+                entry.terrainShapeFile = record.library->terrainShapeFile;
             else
-                entry.error = resolved.error();
+                entry.error = "Terrain library read result is no longer available";
 
             reply.registrations.push_back(std::move(entry));
         }
-
-        // Handles are assigned in scan order, but the map's iteration order is not used here; keep the reply
-        // deterministic for callers that present or consume the list positionally.
-        std::sort(reply.registrations.begin(), reply.registrations.end(),
-                  [](const command::TerrainLibraryRegistration &lhs, const command::TerrainLibraryRegistration &rhs) {
-                      if (lhs.displayName != rhs.displayName)
-                          return lhs.displayName < rhs.displayName;
-                      return lhs.terrainRootPath.filename().string() < rhs.terrainRootPath.filename().string();
-                  });
 
         cmd.getReply().set(std::move(reply));
     }
@@ -290,11 +243,11 @@ void TerrainFileService::onGetLibraryCartForTerrain(command::GetLibraryCartForTe
             return;
         }
 
-        LibraryCartReader reader{library->terrainShapeFile, std::move(cmd.filters)};
+        LibraryCartReader reader{(*library)->terrainShapeFile, std::move(cmd.filters)};
         auto future = reader.getFuture();
 
         auto task = star::job::tasks::io::CreateReadTask(star::job::tasks::io::ReadPayload<LibraryCartReader>{
-            .filePath = std::filesystem::path{library->terrainRootPath},
+            .filePath = std::filesystem::path{(*library)->terrainRootPath},
             .readFunction = std::move(reader),
             .kind = star::io::PathKind::directory});
         star::command::file_io::ReadFromFile readCommand{std::move(task)};

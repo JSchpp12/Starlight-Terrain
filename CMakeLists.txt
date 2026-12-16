@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.26)
 project(starlight_terrain
     DESCRIPTION "Terrain library for Starlight"
     LANGUAGES CXX
-    VERSION 1.2.1
+    VERSION 1.2.2
 )
 
 option(STAR_ENABLE_UBSAN "Enable UBSan" OFF)
@@ -72,7 +72,6 @@ set(${PROJECT_NAME}_HEADERS
     ${CMAKE_CURRENT_SOURCE_DIR}/include/star_terrain/io/LibraryCart.hpp
     ${CMAKE_CURRENT_SOURCE_DIR}/include/star_terrain/io/IFilter.hpp
     ${CMAKE_CURRENT_SOURCE_DIR}/include/star_terrain/io/PendingLibraryCart.hpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/include/star_terrain/io/PendingTerrainLibrary.hpp
     ${CMAKE_CURRENT_SOURCE_DIR}/include/star_terrain/io/CartReadException.hpp
     ${CMAKE_CURRENT_SOURCE_DIR}/include/star_terrain/io/TerrainLibrary.hpp
     ${CMAKE_CURRENT_SOURCE_DIR}/include/star_terrain/io/TerrainLibraryReader.hpp
@@ -91,6 +90,7 @@ set(${PROJECT_NAME}_HEADERS
     ${CMAKE_CURRENT_SOURCE_DIR}/include/star_terrain/file_data/ChunkInfo_json.hpp
     ${CMAKE_CURRENT_SOURCE_DIR}/include/star_terrain/file_data/CoverageInfo_json.hpp
     ${CMAKE_CURRENT_SOURCE_DIR}/include/star_terrain/service/TerrainFileService.hpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/include/star_terrain/service/PendingTerrainLibrary.hpp
     ${CMAKE_CURRENT_SOURCE_DIR}/include/star_terrain/command/LibraryRegistrationTypes.hpp
     ${CMAKE_CURRENT_SOURCE_DIR}/include/star_terrain/command/GetAllTerrainLibraryRegistrations.hpp
     ${CMAKE_CURRENT_SOURCE_DIR}/include/star_terrain/command/GetLibraryCartForTerrain.hpp
