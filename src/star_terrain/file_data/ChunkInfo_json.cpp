@@ -5,11 +5,28 @@
 #include <starlight/core/logging/LoggingFactory.hpp>
 
 #include <string>
+#include <utility>
 
 namespace star::terrain
 {
+static nlohmann::json BoundsCornerToJson(const glm::dvec2 &corner)
+{
+    // Internally .x = lat, .y = lon (see ChunkInfo.hpp).
+    return nlohmann::json{{"lat", corner.x}, {"lon", corner.y}};
+}
+
 void to_json(nlohmann::json &j, const ChunkInfo &d)
 {
+    j["name"] = d.textureFile;
+
+    nlohmann::json bounds;
+    bounds["center"] = BoundsCornerToJson(d.center);
+    bounds["northEast"] = BoundsCornerToJson(d.cornerNE);
+    bounds["southEast"] = BoundsCornerToJson(d.cornerSE);
+    bounds["southWest"] = BoundsCornerToJson(d.cornerSW);
+    bounds["northWest"] = BoundsCornerToJson(d.cornerNW);
+
+    j["bounds"] = std::move(bounds);
 }
 
 static bool TryReadCoordinate(const nlohmann::json &node, const char *key, double &out) noexcept
